@@ -158,7 +158,7 @@ struct SignInView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color.canvas)
+        .background(HarmonyBackground())
         .animation(.smooth, value: mode)
     }
 
@@ -244,7 +244,7 @@ struct HouseholdChoiceView: View {
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }
-        .background(Color.canvas)
+        .background(HarmonyBackground())
         .animation(.smooth, value: choice)
     }
 

@@ -133,7 +133,7 @@ struct WheelChoreRow: View {
     var body: some View {
         let checked = store.checkOff(chore) != nil
         Button {
-            store.send(.setWheelChoreChecked(wheelChoreID: chore.id, turn: store.turn, checked: !checked))
+            withAnimation(.bouncy) { _ = store.send(.setWheelChoreChecked(wheelChoreID: chore.id, turn: store.turn, checked: !checked)) }
         } label: {
             HStack(spacing: 10) {
                 CheckCircle(isOn: checked, tint: .brand)
@@ -147,6 +147,7 @@ struct WheelChoreRow: View {
             }
         }
         .buttonStyle(.plain)
+        .sensoryFeedback(.impact(weight: .light), trigger: checked)
         .accessibilityLabel(chore.title)
         .accessibilityValue(checked ? "Done this turn" : "Not done")
         .accessibilityHint("Double-tap to \(checked ? "uncheck" : "check off")")
@@ -237,7 +238,7 @@ struct WheelDetailView: View {
         }
         .navigationTitle("Chore wheel")
         .scrollContentBackground(.hidden)
-        .background(Color.canvas)
+        .background(HarmonyBackground())
         .sheet(isPresented: $proposing) { ProposeWheelChangeView() }
     }
 }
@@ -348,7 +349,7 @@ struct ProposeWheelChangeView: View {
 #Preview {
     NavigationStack {
         ScrollView { ChoreWheelCard().padding() }
-            .background(Color.canvas)
+            .background(HarmonyBackground())
     }
     .environment(HouseholdStore.preview)
 }

@@ -14,6 +14,8 @@ final class Router {
 struct MainTabView: View {
     @Environment(HouseholdStore.self) private var store
     @State private var router = Router()
+    @State private var celebrations = 0
+    @State private var cheering = false
 
     var body: some View {
         @Bindable var router = router
@@ -44,6 +46,34 @@ struct MainTabView: View {
             }
         }
         .environment(router)
+        // Finishing everything gets confetti, a happy Pip and a buzz.
+        .overlay { ConfettiBurst(trigger: celebrations) }
+        .overlay(alignment: .top) {
+            if cheering {
+                HStack(spacing: 10) {
+                    PipView(mood: .cheer, size: 44)
+                    Text("All your chores are done! 🎉")
+                        .font(.system(.headline, design: .rounded, weight: .bold))
+                        .foregroundStyle(Color.ink)
+                }
+                .padding(.leading, 8)
+                .padding(.trailing, 18)
+                .padding(.vertical, 6)
+                .glassEffect(.regular, in: .capsule)
+                .padding(.top, 8)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .sensoryFeedback(.success, trigger: celebrations)
+        .onChange(of: store.allMyChoresDone) { _, done in
+            guard done else { return }
+            celebrations += 1
+            withAnimation(.bouncy) { cheering = true }
+            Task {
+                try? await Task.sleep(for: .seconds(2.8))
+                withAnimation(.smooth) { cheering = false }
+            }
+        }
         .alert("That didn’t work", isPresented: Binding(get: { store.lastError != nil }, set: { if !$0 { store.lastError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -61,9 +91,13 @@ struct HarmonyScreen: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollContentBackground(.hidden)
-            .background(Color.canvas)
+            .background(HarmonyBackground())
             .navigationTitle(title)
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    StreakChip(count: store.myStreak, unit: store.streakUnit)
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showProfile = true } label: {
                         AvatarView(roommate: store.me, size: 32)

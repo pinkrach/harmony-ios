@@ -31,13 +31,11 @@ struct BillsView: View {
         }
         .harmonyScreen("Bills")
         .safeAreaInset(edge: .bottom) {
-            HStack {
+            GlassActionBar {
                 Spacer()
                 Button { adding = true } label: { Label("Add bill", systemImage: "plus") }
-                    .buttonStyle(.chunky)
+                    .buttonStyle(.glassPillPrimary)
             }
-            .padding(.horizontal)
-            .bottomBarFade()
         }
         .sheet(isPresented: $adding) { NewBillView() }
     }
@@ -55,12 +53,18 @@ struct BillsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Image(systemName: symbol).font(.title3).foregroundStyle(ink)
                 Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Color.inkMuted)
-                Text(amount.dollars).font(.system(.title, design: .rounded, weight: .heavy)).foregroundStyle(ink)
+                Text(amount.dollars)
+                    .font(.system(.title, design: .rounded, weight: .heavy))
+                    .foregroundStyle(ink)
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: amount)
             }
             .card(tint: tint)
-            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(filter == value ? ink : .clear, lineWidth: 2))
+            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(filter == value ? ink : .clear, lineWidth: 2))
+            .scaleEffect(filter == value ? 1.02 : 1)
         }
         .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: filter)
         .accessibilityHint(filter == value ? "Shows all bills" : "Shows only these bills")
     }
 
@@ -146,8 +150,11 @@ struct BillCard: View {
                         .font(.subheadline)
                     Spacer()
                     if canSettle {
-                        Button("Mark settled") { store.send(.settleShare(billID: bill.id, shareID: share.id)) }
-                            .buttonStyle(.pillOutline)
+                        Button("Mark settled") {
+                            withAnimation(.bouncy) { _ = store.send(.settleShare(billID: bill.id, shareID: share.id)) }
+                        }
+                        .buttonStyle(.pillOutline)
+                        .sensoryFeedback(.success, trigger: share.isSettled)
                     }
                 }
             }

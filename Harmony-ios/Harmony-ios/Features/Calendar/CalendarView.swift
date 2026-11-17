@@ -37,12 +37,7 @@ struct CalendarView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            WeekStrip(selectedDay: $selectedDay)
-                .padding(.horizontal)
-                .padding(.bottom, 8)
-                .background(Color.canvas)
-            Divider()
+        Group {
             if sizeClass == .regular {
                 HStack(alignment: .top, spacing: 0) {
                     DayTimeline(day: selectedDay, items: items(on: selectedDay)) { open($0) }
@@ -53,6 +48,15 @@ struct CalendarView: View {
             } else {
                 DayTimeline(day: selectedDay, items: items(on: selectedDay)) { open($0) }
             }
+        }
+        // The week strip floats on glass and the day scrolls underneath, like the tab bar.
+        .safeAreaInset(edge: .top) {
+            WeekStrip(selectedDay: $selectedDay)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .glassEffect(.regular, in: .rect(cornerRadius: 26))
+                .padding(.horizontal)
+                .padding(.bottom, 4)
         }
         .harmonyScreen("Calendar")
         .toolbarTitleDisplayMode(.inline)
@@ -112,6 +116,7 @@ struct CalendarView: View {
 struct WeekStrip: View {
     @Environment(HouseholdStore.self) private var store
     @Binding var selectedDay: Date
+    @Namespace private var dayHighlight
 
     private var cal: Calendar {
         var c = Calendar.current
@@ -136,7 +141,7 @@ struct WeekStrip: View {
                     let selected = cal.isDate(day, inSameDayAs: selectedDay)
                     let today = cal.isDateInToday(day)
                     Button {
-                        withAnimation(.snappy) { selectedDay = day }
+                        withAnimation(.bouncy(duration: 0.35)) { selectedDay = day }
                     } label: {
                         VStack(spacing: 4) {
                             Text(today ? "Today" : day.formatted(.dateTime.weekday(.abbreviated)))
@@ -146,7 +151,11 @@ struct WeekStrip: View {
                                 .font(.system(.title3, design: .rounded, weight: .heavy))
                                 .foregroundStyle(selected ? .white : Color.ink)
                                 .frame(width: 38, height: 38)
-                                .background(selected ? Color.brand : .clear, in: .circle)
+                                .background {
+                                    if selected {
+                                        Circle().fill(Color.brand).matchedGeometryEffect(id: "day", in: dayHighlight)
+                                    }
+                                }
                             Circle()
                                 .fill(hasItems(day) ? Color.leaf : .clear)
                                 .frame(width: 5, height: 5)
@@ -162,6 +171,7 @@ struct WeekStrip: View {
             }
             .font(.headline)
         }
+        .sensoryFeedback(.selection, trigger: selectedDay)
     }
 
     private func shift(_ days: Int) {
@@ -239,7 +249,7 @@ struct DayTimeline: View {
             .onAppear { proxy.scrollTo(scrollHour, anchor: .top) }
             .onChange(of: day) { proxy.scrollTo(scrollHour, anchor: .top) }
         }
-        .background(Color.canvas)
+        .background(Color.clear)
     }
 
     private var scrollHour: Int {
@@ -432,7 +442,7 @@ struct AgendaList: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.canvas)
+        .background(Color.clear)
     }
 
     private func symbol(_ item: TimelineItem) -> String {

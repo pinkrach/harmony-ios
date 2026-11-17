@@ -85,6 +85,45 @@ final class HouseholdStore {
         snapshot.slices.first { $0.wheelChores.contains { $0.id == wheelChoreID } }
     }
 
+    /// Your one-off chores plus your wheel chores this turn.
+    var myProgress: (done: Int, total: Int) {
+        let wheel = mySlices.flatMap(\.wheelChores)
+        let done = myChores.filter(\.isDone).count + wheel.filter { checkOff($0) != nil }.count
+        return (done, myChores.count + wheel.count)
+    }
+
+    var allMyChoresDone: Bool {
+        let progress = myProgress
+        return progress.total > 0 && progress.done == progress.total
+    }
+
+    /// How many turns in a row you finished your slices of the wheel, counting this turn once it's done.
+    var myStreak: Int {
+        func finished(_ turn: Int) -> Bool {
+            snapshot.slices
+                .filter { owner(of: $0, turn: turn)?.id == meID }
+                .allSatisfy { slice in slice.wheelChores.allSatisfy { checkOff($0, turn: turn) != nil } }
+        }
+        var streak = 0
+        var t = turn - 1
+        while t >= 0, finished(t) {
+            streak += 1
+            t -= 1
+        }
+        let current = mySlices.flatMap(\.wheelChores)
+        if !current.isEmpty, current.allSatisfy({ checkOff($0) != nil }) { streak += 1 }
+        return streak
+    }
+
+    var streakUnit: String {
+        switch household.wheelFrequency {
+        case .daily: "day"
+        case .weekly: "week"
+        case .monthly: "month"
+        case .quarterly: "quarter"
+        }
+    }
+
     var openWheelChanges: [WheelChange] {
         snapshot.wheelChanges.filter { $0.status == .open && $0.expiresAt > .now }
     }

@@ -44,6 +44,8 @@ enum PipMood {
 struct PipView: View {
     var mood: PipMood = .happy
     var size: CGFloat = 80
+    /// Change this to make Pip hop, for example when a chore gets done.
+    var hopTrigger = 0
     var onTap: (() -> Void)? = nil
 
     @State private var hops = 0
@@ -67,6 +69,7 @@ struct PipView: View {
                 hops += 1
                 onTap?()
             }
+            .onChange(of: hopTrigger) { hops += 1 }
             .accessibilityElement()
             .accessibilityLabel("Pip, the Harmony mascot")
             .accessibilityAddTraits(onTap == nil ? [] : .isButton)
@@ -105,7 +108,7 @@ struct RoomSceneView: View {
             .clipped()
             .overlay(alignment: .bottomLeading) {
                 HStack(alignment: .top, spacing: -6) {
-                    PipView(mood: mood, size: 92, onTap: onTapPip)
+                    PipView(mood: mood, size: 92, hopTrigger: done, onTap: onTapPip)
                     SpeechBubble(text: phrase)
                         .frame(maxWidth: 230, alignment: .leading)
                         .offset(y: 4)

@@ -70,13 +70,17 @@ enum SampleData {
             chore("Wipe the kitchen counters", "hands.and.sparkles", .kitchen, owner: diego, day: 1, hour: 15.5),
         ]
 
-        // Last turn almost everything got done (one chore was missed), and Sofi has started this turn.
+        // Every past turn got done, except that last turn Diego missed one chore in his slice.
+        // That gives you a streak and the household one missed wheel chore. Sofi has started this turn.
         var checkOffs: [WheelCheckOff] = []
-        if turn > 0 {
+        for pastTurn in 0..<turn {
             for slice in slices {
-                guard let owner = ChoreWheel.owner(of: slice, turn: turn - 1, roommates: everyone) else { continue }
-                for chore in slice.wheelChores where chore.title != "Clean the oven" {
-                    checkOffs.append(WheelCheckOff(id: UUID(), wheelChoreID: chore.id, turnIndex: turn - 1, roommateID: owner.id, checkedAt: at(-2, 12)))
+                guard let owner = ChoreWheel.owner(of: slice, turn: pastTurn, roommates: everyone) else { continue }
+                for (index, chore) in slice.wheelChores.enumerated() {
+                    let missed = pastTurn == turn - 1 && owner.id == diego.id && index == 0
+                    if missed { continue }
+                    checkOffs.append(WheelCheckOff(id: UUID(), wheelChoreID: chore.id, turnIndex: pastTurn, roommateID: owner.id,
+                                                   checkedAt: at(-7 * (turn - pastTurn) + 5, 12)))
                 }
             }
         }

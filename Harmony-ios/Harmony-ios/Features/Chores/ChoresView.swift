@@ -38,30 +38,24 @@ struct ChoresView: View {
     }
 
     private var actionBar: some View {
-        HStack(spacing: 12) {
+        GlassActionBar {
             Button { complaining = true } label: {
                 Label("Complaint", systemImage: "megaphone.fill")
             }
-            .buttonStyle(.chunkyRose)
+            .buttonStyle(.glassPillRose)
             Spacer()
             Button { addingChore = true } label: {
                 Label("New chore", systemImage: "plus")
             }
-            .buttonStyle(.chunky)
+            .buttonStyle(.glassPillPrimary)
         }
-        .padding(.horizontal)
-        .padding(.bottom, 4)
-        .bottomBarFade()
     }
 
     // MARK: List
 
     private var choreList: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Picker("Show", selection: $scope) {
-                ForEach(Scope.allCases, id: \.self) { Text($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
+            GlassSegmented(selection: $scope, options: Scope.allCases.map { SegmentOption(value: $0, title: $0.rawValue) })
 
             switch scope {
             case .mine: myChores
@@ -160,20 +154,19 @@ struct ChoreRow: View {
             Spacer(minLength: 0)
             if mine {
                 Button {
-                    store.send(.setChoreDone(choreID: chore.id, done: !chore.isDone))
+                    withAnimation(.bouncy) { _ = store.send(.setChoreDone(choreID: chore.id, done: !chore.isDone)) }
                 } label: {
                     CheckCircle(isOn: chore.isDone)
                 }
                 .buttonStyle(.plain)
+                .sensoryFeedback(.impact(weight: .light), trigger: chore.isDone)
                 .accessibilityLabel(chore.isDone ? "Mark \(chore.title) not done" : "Mark \(chore.title) done")
             } else if chore.isDone {
                 Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Color.leaf)
                     .accessibilityLabel("Done")
             }
         }
-        .padding(12)
-        .background(Color.surface, in: .rect(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.hairline))
+        .card(padding: 12)
         .opacity(chore.isDone ? 0.7 : 1)
         .contextMenu {
             if chore.creatorID == store.meID {

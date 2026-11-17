@@ -29,12 +29,8 @@ struct SuppliesView: View {
                                 store.send(.addSupply(name: name, buyerID: nil))
                             } label: {
                                 Label(name, systemImage: "plus")
-                                    .font(.subheadline.weight(.bold))
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 8)
-                                    .overlay(Capsule().strokeBorder(Color.brand, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(GlassPillButtonStyle(label: .brand, compact: true))
                         }
                     }
                 }
@@ -75,14 +71,13 @@ struct SuppliesView: View {
             .frame(maxWidth: .infinity)
         }
         .harmonyScreen("Supplies")
+        .sensoryFeedback(trigger: needed.count) { old, new in new < old ? .success : nil }
         .safeAreaInset(edge: .bottom) {
-            HStack {
+            GlassActionBar {
                 Spacer()
                 Button { adding = true } label: { Label("Add supply", systemImage: "plus") }
-                    .buttonStyle(.chunky)
+                    .buttonStyle(.glassPillPrimary)
             }
-            .padding(.horizontal)
-            .bottomBarFade()
         }
         .sheet(isPresented: $adding) { NewSupplyView().presentationDetents([.medium]) }
     }

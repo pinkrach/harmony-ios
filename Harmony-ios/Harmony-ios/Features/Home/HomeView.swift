@@ -86,11 +86,8 @@ struct HomeView: View {
 
     // MARK: Scene
 
-    private var myWheelChores: [WheelChore] { store.mySlices.flatMap(\.wheelChores) }
-    private var total: Int { store.myChores.count + myWheelChores.count }
-    private var done: Int {
-        store.myChores.filter(\.isDone).count + myWheelChores.filter { store.checkOff($0) != nil }.count
-    }
+    private var total: Int { store.myProgress.total }
+    private var done: Int { store.myProgress.done }
 
     private var phrase: String {
         let pool = done == total ? Self.praise : Self.nags
@@ -109,14 +106,19 @@ struct HomeView: View {
                         Text(total == 0 ? "100%" : "\(Int(Double(done) / Double(total) * 100))%")
                             .font(.subheadline.weight(.heavy))
                             .foregroundStyle(Color.leaf)
+                            .contentTransition(.numericText())
                     }
                     ProgressRail(value: total == 0 ? 1 : Double(done) / Double(total))
-                    Text("\(done) of \(total) done").font(.footnote.weight(.semibold)).foregroundStyle(Color.inkMuted)
+                    Text("\(done) of \(total) done")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.inkMuted)
+                        .contentTransition(.numericText())
                 }
                 Button("Go to chores") { router.tab = .chores }
                     .buttonStyle(.chunky)
             }
         }
+        .animation(.snappy, value: done)
         .card(padding: 12)
     }
 

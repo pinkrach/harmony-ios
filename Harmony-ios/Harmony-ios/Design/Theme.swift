@@ -62,24 +62,16 @@ struct CardModifier: ViewModifier {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(tint, in: .rect(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.hairline))
+            .background(tint, in: .rect(cornerRadius: 24))
+            // No gray border: a soft lavender shadow does the separating. The faint white edge only shows in dark mode.
+            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.06)))
+            .shadow(color: Color.brandDeep.opacity(0.08), radius: 14, y: 6)
     }
 }
 
 extension View {
     func card(tint: Color = .surface, padding: CGFloat = 16) -> some View {
         modifier(CardModifier(tint: tint, padding: padding))
-    }
-
-    /// A soft fade behind bottom buttons so list rows don't show through them.
-    func bottomBarFade() -> some View {
-        padding(.top, 24)
-            .background(
-                LinearGradient(colors: [Color.canvas.opacity(0), Color.canvas.opacity(0.95), Color.canvas],
-                               startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea()
-            )
     }
 
     /// Big rounded headings, like Fredoka on the web.
@@ -119,7 +111,8 @@ extension ButtonStyle where Self == ChunkyButtonStyle {
     static var chunkyRose: ChunkyButtonStyle { ChunkyButtonStyle(face: .rose, ledge: .roseDeep, text: .white) }
 }
 
-/// The small pill buttons on notifications ("Accept", "Decline").
+/// The small glass pill buttons on notifications ("Accept", "Decline").
+/// Filled is lavender-tinted glass; the other is clear glass.
 struct PillButtonStyle: ButtonStyle {
     var filled = true
 
@@ -129,9 +122,9 @@ struct PillButtonStyle: ButtonStyle {
             .foregroundStyle(filled ? Color.white : Color.brand)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(filled ? Color.brand : Color.brandSoft, in: .capsule)
-            .overlay(Capsule().strokeBorder(Color.brand.opacity(filled ? 0 : 0.4)))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .glassEffect(filled ? Glass.regular.tint(Color.brand).interactive() : Glass.regular.tint(Color.brandSoft.opacity(0.6)).interactive(), in: .capsule)
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(.spring(duration: 0.2, bounce: 0.5), value: configuration.isPressed)
     }
 }
 
@@ -244,8 +237,6 @@ struct SpeechBubble: View {
             .foregroundStyle(Color.ink)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(Color.surface, in: .rect(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.hairline))
-            .shadow(color: .black.opacity(0.08), radius: 6, y: 3)
+            .glassEffect(.regular, in: .rect(cornerRadius: 18))
     }
 }
