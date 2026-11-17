@@ -74,13 +74,13 @@ struct FileComplaintView: View {
                         if !choreChoices.isEmpty {
                             Section("Chores") {
                                 ForEach(choreChoices) { chore in
-                                    Text("\(chore.emoji) \(chore.title)").tag(Complaint.Target?.some(.chore(chore.id)))
+                                    Label(chore.title, systemImage: chore.symbol).tag(Complaint.Target?.some(.chore(chore.id)))
                                 }
                             }
                         }
                         Section("Chore wheel") {
                             ForEach(wheelChores) { chore in
-                                Text("\(chore.emoji) \(chore.title)").tag(Complaint.Target?.some(.wheelChore(chore.id)))
+                                Label(chore.title, systemImage: chore.symbol).tag(Complaint.Target?.some(.wheelChore(chore.id)))
                             }
                         }
                     }

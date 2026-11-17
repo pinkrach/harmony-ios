@@ -66,12 +66,13 @@ nonisolated enum Room: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var emoji: String {
+    /// The icon a new chore in this room starts with.
+    var choreSymbol: String {
         switch self {
-        case .kitchen: "🍽️"
-        case .livingRoom: "🛋️"
-        case .bathroom: "🛁"
-        case .other: "🧹"
+        case .kitchen: "fork.knife"
+        case .livingRoom: "sofa.fill"
+        case .bathroom: "bathtub.fill"
+        case .other: "sparkles"
         }
     }
 }
@@ -82,7 +83,7 @@ nonisolated enum Room: String, CaseIterable, Identifiable, Hashable {
 nonisolated struct Chore: Identifiable, Hashable {
     let id: UUID
     var title: String
-    var emoji: String
+    var symbol: String
     var room: Room
     var dueAt: Date
     /// False means "any time that day".
@@ -140,7 +141,7 @@ nonisolated struct Slice: Identifiable, Hashable {
 nonisolated struct WheelChore: Identifiable, Hashable {
     let id: UUID
     var title: String
-    var emoji: String
+    var symbol: String
 }
 
 /// A wheel chore checked off for one turn.
@@ -155,7 +156,7 @@ nonisolated struct WheelCheckOff: Identifiable, Hashable {
 /// A suggested edit to the chore wheel. It applies only when every current roommate votes yes.
 nonisolated struct WheelChange: Identifiable, Hashable {
     nonisolated enum Kind: Hashable {
-        case addWheelChore(sliceID: UUID, title: String, emoji: String)
+        case addWheelChore(sliceID: UUID, title: String, symbol: String)
         case removeWheelChore(wheelChoreID: UUID)
         case changeFrequency(WheelFrequency)
     }

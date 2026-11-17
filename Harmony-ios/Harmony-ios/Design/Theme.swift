@@ -72,6 +72,16 @@ extension View {
         modifier(CardModifier(tint: tint, padding: padding))
     }
 
+    /// A soft fade behind bottom buttons so list rows don't show through them.
+    func bottomBarFade() -> some View {
+        padding(.top, 24)
+            .background(
+                LinearGradient(colors: [Color.canvas.opacity(0), Color.canvas.opacity(0.95), Color.canvas],
+                               startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+            )
+    }
+
     /// Big rounded headings, like Fredoka on the web.
     func headline(_ style: Font.TextStyle = .title2) -> some View {
         font(.system(style, design: .rounded, weight: .bold))
@@ -151,6 +161,37 @@ struct SectionHeader: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A chore's icon on a soft tile. Every chore and wheel chore uses this, so there's one icon style.
+struct ChoreIcon: View {
+    var symbol: String
+    var tint: Color = .brand
+    var size: CGFloat = 34
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.46, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(tint.opacity(0.13), in: .rect(cornerRadius: size * 0.3))
+            .accessibilityHidden(true)
+    }
+}
+
+/// A small, calm marker for something late or overdue. The card around it stays white,
+/// so a busy week doesn't turn the whole screen red.
+struct LateTag: View {
+    var text = "Late"
+
+    var body: some View {
+        Text(text)
+            .font(.caption.weight(.heavy))
+            .foregroundStyle(Color.roseDeep)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(Color.roseSoft, in: .capsule)
     }
 }
 

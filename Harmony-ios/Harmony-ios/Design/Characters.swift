@@ -82,12 +82,11 @@ struct RoomSceneView: View {
 
     private var left: Int { max(0, total - done) }
 
+    /// Lived-in until most of your chores are done, then clean. The web's "dirty" photo (stains and clutter)
+    /// was dropped: most people would see it most of the time, and it made the app feel grim.
     private var photo: ImageResource {
         guard total > 0, left > 0 else { return .roomClean }
-        let share = Double(left) / Double(total)
-        if share > 2.0 / 3.0 { return .roomDirty }
-        if share > 1.0 / 3.0 { return .roomMedium }
-        return .roomClean
+        return Double(left) / Double(total) > 1.0 / 3.0 ? .roomMedium : .roomClean
     }
 
     private var mood: PipMood {

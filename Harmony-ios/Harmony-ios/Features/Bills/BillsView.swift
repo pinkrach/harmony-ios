@@ -37,6 +37,7 @@ struct BillsView: View {
                     .buttonStyle(.chunky)
             }
             .padding(.horizontal)
+            .bottomBarFade()
         }
         .sheet(isPresented: $adding) { NewBillView() }
     }
@@ -53,7 +54,7 @@ struct BillsView: View {
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 Image(systemName: symbol).font(.title3).foregroundStyle(ink)
-                Text(title.uppercased()).font(.caption.weight(.heavy)).foregroundStyle(Color.inkMuted)
+                Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Color.inkMuted)
                 Text(amount.dollars).font(.system(.title, design: .rounded, weight: .heavy)).foregroundStyle(ink)
             }
             .card(tint: tint)
@@ -114,16 +115,18 @@ struct BillCard: View {
                     Text(bill.title).headline(.headline)
                     Text("\(bill.payerID == me ? "You paid" : "\(store.name(bill.payerID)) paid") · due \(bill.dueDate.formatted(.dateTime.month(.abbreviated).day()))")
                         .font(.footnote)
-                        .foregroundStyle(overdue ? Color.rose : Color.inkMuted)
-                        .fontWeight(overdue ? .bold : .regular)
+                        .foregroundStyle(Color.inkMuted)
+                    if overdue {
+                        LateTag(text: "Overdue").padding(.top, 2)
+                    }
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(owe > 0 ? owe.dollars : owed > 0 ? "+\(owed.dollars)" : bill.amount.dollars)
                         .font(.system(.title3, design: .rounded, weight: .heavy))
                         .foregroundStyle(owe > 0 ? Color.ink : owed > 0 ? Color.brand : Color.inkMuted)
-                    Text(owe > 0 ? "YOUR SHARE" : owed > 0 ? "STILL OWED" : "SETTLED")
-                        .font(.caption2.weight(.heavy))
+                    Text(owe > 0 ? "Your share" : owed > 0 ? "Still owed" : "Settled")
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(Color.inkMuted)
                 }
             }
@@ -149,7 +152,7 @@ struct BillCard: View {
                 }
             }
         }
-        .card(tint: overdue ? Color.roseSoft.opacity(0.5) : .surface)
+        .card()
     }
 }
 

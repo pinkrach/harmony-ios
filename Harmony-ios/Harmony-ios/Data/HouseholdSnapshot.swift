@@ -213,9 +213,9 @@ extension HouseholdSnapshot {
         }
         guard wheelChanges[i].status == .applied else { return }
         switch wheelChanges[i].kind {
-        case .addWheelChore(let sliceID, let title, let emoji):
+        case .addWheelChore(let sliceID, let title, let symbol):
             if let s = slices.firstIndex(where: { $0.id == sliceID }) {
-                slices[s].wheelChores.append(WheelChore(id: UUID(), title: title, emoji: emoji))
+                slices[s].wheelChores.append(WheelChore(id: UUID(), title: title, symbol: symbol))
             }
         case .removeWheelChore(let wheelChoreID):
             for s in slices.indices { slices[s].wheelChores.removeAll { $0.id == wheelChoreID } }

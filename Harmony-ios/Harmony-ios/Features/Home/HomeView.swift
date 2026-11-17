@@ -7,6 +7,7 @@ struct HomeView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var taps = 0
     @State private var showComplaints = false
+    @State private var showAllNotices = false
 
     private var wide: Bool { sizeClass == .regular }
 
@@ -45,10 +46,9 @@ struct HomeView: View {
 
     private var greeting: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(store.household.name.uppercased())
-                .font(.caption.weight(.heavy))
-                .foregroundStyle(Color.inkMuted)
-                .kerning(1)
+            Label(store.household.name, systemImage: "house.fill")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(Color.brand)
             Text("\(timeOfDay), \(store.me.name == "You" ? "welcome" : store.me.name)!")
                 .headline(.largeTitle)
                 .foregroundStyle(Color.ink)
@@ -190,8 +190,21 @@ struct HomeView: View {
                     .foregroundStyle(Color.inkMuted)
                     .card()
             }
-            ForEach(items) { item in
+            // On a phone, keep Home a glance: the most urgent few, the rest one tap away.
+            let limit = wide || showAllNotices ? items.count : 3
+            ForEach(items.prefix(limit)) { item in
                 NoticeRow(notice: item)
+            }
+            if items.count > limit {
+                Button {
+                    withAnimation(.snappy) { showAllNotices = true }
+                } label: {
+                    Text("Show \(items.count - limit) more")
+                        .font(.subheadline.weight(.bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.pillOutline)
             }
         }
     }
@@ -305,7 +318,7 @@ struct NoticeRow: View {
                     Text(notice.title).font(.subheadline.weight(.bold)).foregroundStyle(Color.ink)
                     Text(notice.detail).font(.footnote).foregroundStyle(Color.inkMuted)
                     if notice.urgent {
-                        Text("Overdue").font(.footnote.weight(.heavy)).foregroundStyle(Color.rose)
+                        LateTag(text: "Overdue").padding(.top, 2)
                     }
                 }
                 Spacer(minLength: 0)
@@ -318,7 +331,7 @@ struct NoticeRow: View {
                 }
             }
         }
-        .card(tint: notice.urgent ? Color.roseSoft.opacity(0.5) : .surface, padding: 14)
+        .card(padding: 14)
         .transition(.opacity.combined(with: .move(edge: .trailing)))
     }
 }

@@ -139,8 +139,8 @@ struct WeekStrip: View {
                         withAnimation(.snappy) { selectedDay = day }
                     } label: {
                         VStack(spacing: 4) {
-                            Text(today ? "TODAY" : day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                                .font(.system(size: 10, weight: .heavy))
+                            Text(today ? "Today" : day.formatted(.dateTime.weekday(.abbreviated)))
+                                .font(.caption2.weight(.bold))
                                 .foregroundStyle(selected ? Color.brand : Color.inkMuted)
                             Text(day.formatted(.dateTime.day()))
                                 .font(.system(.title3, design: .rounded, weight: .heavy))
@@ -347,7 +347,10 @@ struct DayTimeline: View {
         HStack(spacing: 6) {
             Image(systemName: chore.isDone ? "checkmark.circle.fill" : "circle")
                 .foregroundStyle(chore.isDone ? Color.leaf : Color.inkMuted)
-            Text("\(chore.emoji) \(chore.title)")
+            Image(systemName: chore.symbol)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(Color.butterDeep)
+            Text(chore.title)
                 .font(.caption.weight(.semibold))
                 .strikethrough(chore.isDone)
                 .lineLimit(1)
@@ -444,7 +447,7 @@ struct AgendaList: View {
         switch item.kind {
         case .event(let e): e.title
         case .reservation(let r): "\(r.room.title) · \(store.name(r.roommateID))"
-        case .chore(let c): "\(c.emoji) \(c.title)"
+        case .chore(let c): c.title
         }
     }
 

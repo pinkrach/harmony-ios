@@ -82,6 +82,7 @@ struct SuppliesView: View {
                     .buttonStyle(.chunky)
             }
             .padding(.horizontal)
+            .bottomBarFade()
         }
         .sheet(isPresented: $adding) { NewSupplyView().presentationDetents([.medium]) }
     }

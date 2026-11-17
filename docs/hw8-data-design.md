@@ -27,9 +27,9 @@ Every table also has an `id` (UUID). Every table except `Profile` belongs to a `
 
 | Entity | What it is | Key fields | Relationships |
 |---|---|---|---|
-| **Chore** | A one-off job with a due date | `title`, `emoji`, `room`, `dueAt`, `hasDueTime`, `isDone`, `doneAt?`, `isPrivate` | creator → Roommate, owner → Roommate? (empty after the owner leaves) |
+| **Chore** | A one-off job with a due date | `title`, `symbol`, `room`, `dueAt`, `hasDueTime`, `isDone`, `doneAt?`, `isPrivate` | creator → Roommate, owner → Roommate? (empty after the owner leaves) |
 | **Slice** | A group of wheel chores one roommate owns for a turn | `name`, `position` | has many WheelChores. Its owner is computed, not stored |
-| **WheelChore** | A recurring job in a slice | `title`, `emoji` | slice → Slice |
+| **WheelChore** | A recurring job in a slice | `title`, `symbol` | slice → Slice |
 | **WheelCheckOff** | A wheel chore checked off for one turn | `turnIndex`, `checkedAt` | wheelChore → WheelChore, roommate → Roommate. Unique per (wheelChore, turnIndex) |
 | **WheelChange** | A suggested edit to the wheel | `kind`, `status`, `newTitle?`, `newEmoji?`, `newFrequency?`, `createdAt`, `expiresAt` | proposer → Roommate, slice → Slice?, wheelChore → WheelChore?, has many Votes |
 | **Vote** | One roommate's yes or no on a wheel change | `approve: Bool` | voter → Roommate, wheelChange → WheelChange. Unique per (voter, wheelChange) |
@@ -118,7 +118,7 @@ classDiagram
   }
   class Chore {
     title: String
-    emoji: String
+    symbol: String
     room: Room
     dueAt: Date
     hasDueTime: Bool
@@ -132,7 +132,7 @@ classDiagram
   }
   class WheelChore {
     title: String
-    emoji: String
+    symbol: String
   }
   class WheelCheckOff {
     turnIndex: Int

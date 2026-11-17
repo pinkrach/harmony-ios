@@ -96,9 +96,9 @@ final class HouseholdStore {
     func describe(_ change: WheelChange) -> String {
         let who = change.proposerID == meID ? "You suggest" : "\(name(change.proposerID)) suggests"
         switch change.kind {
-        case .addWheelChore(let sliceID, let title, let emoji):
+        case .addWheelChore(let sliceID, let title, _):
             let slice = snapshot.slices.first { $0.id == sliceID }?.name ?? "a"
-            return "\(who) adding \(emoji) “\(title)” to the \(slice) slice"
+            return "\(who) adding “\(title)” to the \(slice) slice"
         case .removeWheelChore(let id):
             let chore = snapshot.slices.flatMap(\.wheelChores).first { $0.id == id }
             return "\(who) removing “\(chore?.title ?? "a chore")” from the wheel"

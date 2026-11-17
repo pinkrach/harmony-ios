@@ -67,7 +67,7 @@ P2 areas ship if time allows. The data model includes them either way.
 
 ### 3. Chores
 
-- Create a **chore** with a title, emoji, room, due date and optional time, and an owner.
+- Create a **chore** with a title, icon, room, due date and optional time, and an owner.
 - A chore is shared by default. A **private chore** can be seen only by the roommate who created it, and its owner is always that roommate.
 - Mark a chore done. A shared chore past its due date and not done is **late**.
 - Views:

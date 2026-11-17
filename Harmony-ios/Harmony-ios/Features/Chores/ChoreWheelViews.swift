@@ -22,9 +22,14 @@ struct WheelGraphic: View {
                         .opacity(highlight == nil || highlight == owner?.id ? 1 : 0.45)
                         .overlay(SectorShape(start: start, end: end).stroke(Color.surface, lineWidth: 3))
                     let mid = (start.radians + end.radians) / 2
-                    VStack(spacing: 2) {
-                        Text(slice.wheelChores.prefix(2).map(\.emoji).joined())
-                            .font(.system(size: size * 0.08))
+                    VStack(spacing: 3) {
+                        HStack(spacing: 2) {
+                            ForEach(slice.wheelChores.prefix(2)) { chore in
+                                Image(systemName: chore.symbol)
+                            }
+                        }
+                        .font(.system(size: size * 0.07, weight: .semibold))
+                        .foregroundStyle(.black.opacity(0.55))
                         AvatarView(roommate: owner, size: size * 0.13)
                     }
                     .position(x: size / 2 + cos(mid) * size * 0.32, y: size / 2 + sin(mid) * size * 0.32)
@@ -133,7 +138,8 @@ struct WheelChoreRow: View {
             HStack(spacing: 10) {
                 CheckCircle(isOn: checked, tint: .brand)
                     .scaleEffect(0.85)
-                Text("\(chore.emoji) \(chore.title)")
+                ChoreIcon(symbol: chore.symbol, size: 26)
+                Text(chore.title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(checked ? Color.inkMuted : Color.ink)
                     .strikethrough(checked)
@@ -173,7 +179,8 @@ struct WheelDetailView: View {
                             WheelChoreRow(chore: chore)
                         } else {
                             HStack {
-                                Text("\(chore.emoji) \(chore.title)")
+                                ChoreIcon(symbol: chore.symbol, size: 26)
+                                Text(chore.title)
                                 Spacer()
                                 if let check = store.checkOff(chore) {
                                     Label("Done by \(store.name(check.roommateID))", systemImage: "checkmark.circle.fill")
@@ -245,11 +252,12 @@ struct ProposeWheelChangeView: View {
     @State private var kind = Kind.add
     @State private var sliceID: UUID?
     @State private var title = ""
-    @State private var emoji = "🧽"
+    @State private var symbol = "hands.and.sparkles"
     @State private var removeID: UUID?
     @State private var frequency = WheelFrequency.weekly
 
-    private let emojis = ["🧽", "🧹", "🗑️", "🛁", "🪟", "🪴", "🧺", "🍽️", "🧊", "🔥"]
+    private let symbols = ["hands.and.sparkles", "bubbles.and.sparkles.fill", "trash.fill", "bathtub.fill", "window.vertical.closed",
+                           "leaf.fill", "washer.fill", "fork.knife", "refrigerator.fill", "oven", "sofa.fill", "sparkles"]
 
     var body: some View {
         NavigationStack {
@@ -266,11 +274,14 @@ struct ProposeWheelChangeView: View {
                         TextField("e.g. Clean the windows", text: $title)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack {
-                                ForEach(emojis, id: \.self) { e in
-                                    Text(e).font(.title2)
-                                        .padding(6)
-                                        .background(emoji == e ? Color.brandSoft : .clear, in: .rect(cornerRadius: 10))
-                                        .onTapGesture { emoji = e }
+                                ForEach(symbols, id: \.self) { s in
+                                    Button { symbol = s } label: {
+                                        ChoreIcon(symbol: s, tint: symbol == s ? .brand : .inkMuted, size: 40)
+                                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(symbol == s ? Color.brand : .clear, lineWidth: 2))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(s.replacingOccurrences(of: ".", with: " "))
+                                    .accessibilityAddTraits(symbol == s ? .isSelected : [])
                                 }
                             }
                         }
@@ -283,7 +294,7 @@ struct ProposeWheelChangeView: View {
                     Section("Wheel chore to remove") {
                         Picker("Wheel chore", selection: $removeID) {
                             Text("Choose").tag(UUID?.none)
-                            ForEach(store.snapshot.slices.flatMap(\.wheelChores)) { Text("\($0.emoji) \($0.title)").tag(UUID?.some($0.id)) }
+                            ForEach(store.snapshot.slices.flatMap(\.wheelChores)) { Label($0.title, systemImage: $0.symbol).tag(UUID?.some($0.id)) }
                         }
                     }
                 case .rhythm:
@@ -325,7 +336,7 @@ struct ProposeWheelChangeView: View {
         case .add:
             let clean = title.trimmingCharacters(in: .whitespaces)
             guard let sliceID, !clean.isEmpty else { return nil }
-            return .addWheelChore(sliceID: sliceID, title: clean, emoji: emoji)
+            return .addWheelChore(sliceID: sliceID, title: clean, symbol: symbol)
         case .remove:
             return removeID.map { .removeWheelChore(wheelChoreID: $0) }
         case .rhythm:

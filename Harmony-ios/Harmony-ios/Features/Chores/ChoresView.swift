@@ -51,6 +51,7 @@ struct ChoresView: View {
         }
         .padding(.horizontal)
         .padding(.bottom, 4)
+        .bottomBarFade()
     }
 
     // MARK: List
@@ -138,15 +139,23 @@ struct ChoreRow: View {
         let late = chore.isLate(now: .now)
         let mine = chore.ownerID == store.meID
         HStack(spacing: 12) {
-            AvatarView(roommate: store.roommate(chore.ownerID), size: 38)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(chore.emoji) \(chore.title)")
+            ChoreIcon(symbol: chore.symbol, tint: chore.isDone ? .leaf : .brand, size: 40)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(chore.title)
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(chore.isDone ? Color.inkMuted : Color.ink)
                     .strikethrough(chore.isDone)
-                Text(subtitle(mine: mine))
-                    .font(.footnote.weight(late ? .bold : .regular))
-                    .foregroundStyle(late ? Color.rose : Color.inkMuted)
+                HStack(spacing: 6) {
+                    if showOwner && !mine {
+                        AvatarView(roommate: store.roommate(chore.ownerID), size: 18)
+                    }
+                    Text(subtitle(mine: mine))
+                        .font(.footnote)
+                        .foregroundStyle(Color.inkMuted)
+                    if late {
+                        LateTag()
+                    }
+                }
             }
             Spacer(minLength: 0)
             if mine {
@@ -163,8 +172,9 @@ struct ChoreRow: View {
             }
         }
         .padding(12)
-        .background(late ? Color.roseSoft : (chore.isDone ? Color.leafSoft.opacity(0.6) : Color.surface), in: .rect(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(late ? Color.rose.opacity(0.4) : Color.hairline))
+        .background(Color.surface, in: .rect(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.hairline))
+        .opacity(chore.isDone ? 0.7 : 1)
         .contextMenu {
             if chore.creatorID == store.meID {
                 Button("Delete", systemImage: "trash", role: .destructive) { store.send(.deleteChore(choreID: chore.id)) }
@@ -261,7 +271,7 @@ struct NewChoreView: View {
             let parts = cal.dateComponents([.hour, .minute], from: time)
             due = cal.date(bySettingHour: parts.hour ?? 9, minute: parts.minute ?? 0, second: 0, of: due) ?? due
         }
-        store.send(.addChore(Chore(id: UUID(), title: title.trimmingCharacters(in: .whitespaces), emoji: room.emoji, room: room,
+        store.send(.addChore(Chore(id: UUID(), title: title.trimmingCharacters(in: .whitespaces), symbol: room.choreSymbol, room: room,
                                    dueAt: due, hasDueTime: hasTime, isPrivate: isPrivate,
                                    creatorID: store.meID, ownerID: isPrivate ? store.meID : (ownerID ?? store.meID))))
         dismiss()
