@@ -14,6 +14,7 @@ final class Router {
 struct MainTabView: View {
     @Environment(HouseholdStore.self) private var store
     @State private var router = Router()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var celebrations = 0
     @State private var cheering = false
 
@@ -64,6 +65,26 @@ struct MainTabView: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
+        // Online only (ADR 0001): say so plainly when the network drops. Edits are paused in HouseholdStore.send.
+        .overlay(alignment: .top) {
+            if store.isOffline {
+                Label("You’re offline. Changes are paused.", systemImage: "wifi.slash")
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .foregroundStyle(Color.ink)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .glassEffect(.regular.tint(Color.butter.opacity(0.5)), in: .capsule)
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.bouncy, value: store.isOffline)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await store.refresh() } }
+        }
+        .onChange(of: store.isOffline) { _, offline in
+            if !offline { Task { await store.refresh() } }
+        }
         .sensoryFeedback(.success, trigger: celebrations)
         .onChange(of: store.allMyChoresDone) { _, done in
             guard done else { return }
@@ -92,6 +113,7 @@ struct HarmonyScreen: ViewModifier {
         content
             .scrollContentBackground(.hidden)
             .background(HarmonyBackground())
+            .refreshable { await store.refresh() }
             .navigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

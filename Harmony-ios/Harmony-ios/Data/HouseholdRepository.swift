@@ -7,6 +7,12 @@ import Foundation
 protocol HouseholdRepository: AnyObject {
     func loadHousehold() async throws -> HouseholdSnapshot
     func perform(_ action: HouseholdAction, by roommateID: UUID) async throws
+    /// True when the source of truth is elsewhere, so the store should reload after every change.
+    var reloadsAfterChanges: Bool { get }
+}
+
+extension HouseholdRepository {
+    var reloadsAfterChanges: Bool { false }
 }
 
 /// Keeps one household in memory. Nothing survives quitting the app.

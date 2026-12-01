@@ -11,26 +11,53 @@ final class HouseholdStore {
     var lastError: String?
 
     @ObservationIgnored private let repository: HouseholdRepository
+    /// Watches the network when the data lives online. Nil for sample data, which is never offline.
+    let connectivity: Connectivity?
 
-    init(snapshot: HouseholdSnapshot, meID: UUID, repository: HouseholdRepository? = nil) {
+    init(snapshot: HouseholdSnapshot, meID: UUID, repository: HouseholdRepository? = nil, connectivity: Connectivity? = nil) {
         self.snapshot = snapshot
         self.meID = meID
         self.repository = repository ?? InMemoryHouseholdRepository(snapshot: snapshot)
+        self.connectivity = connectivity
     }
 
-    /// Returns false (and sets `lastError`) when the change isn't allowed.
+    var isOffline: Bool { connectivity?.isOnline == false }
+
+    /// Applies the change right away so the screen feels instant, then saves it.
+    /// If the database refuses it, the error is shown and the household reloads, which undoes the change on screen.
+    /// Returns false (and sets `lastError`) when the change isn't allowed here.
     @discardableResult
     func send(_ action: HouseholdAction) -> Bool {
+        if isOffline {
+            lastError = "You’re offline. Changes are paused until you’re back online."
+            return false
+        }
         do {
             try snapshot.apply(action, by: meID, now: .now)
         } catch {
             lastError = error.localizedDescription
             return false
         }
-        let repository = repository
-        let meID = meID
-        Task { try? await repository.perform(action, by: meID) }
+        Task {
+            do {
+                try await repository.perform(action, by: meID)
+                if repository.reloadsAfterChanges { await refresh() }
+            } catch {
+                lastError = SupabaseBackend.message(for: error)
+                await refresh()
+            }
+        }
         return true
+    }
+
+    /// Reloads everything from the repository (pull to refresh, coming back to the app, after a change).
+    func refresh() async {
+        guard repository.reloadsAfterChanges else { return }
+        do {
+            snapshot = try await repository.loadHousehold()
+        } catch {
+            if !isOffline { lastError = SupabaseBackend.message(for: error) }
+        }
     }
 
     // MARK: People

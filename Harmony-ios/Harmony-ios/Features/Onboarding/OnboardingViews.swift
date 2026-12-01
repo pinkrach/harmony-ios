@@ -93,6 +93,7 @@ struct SignInView: View {
     @State private var name = ""
     @State private var email = ""
     @State private var password = ""
+    @State private var problem: String?
     @FocusState private var focus: Field?
 
     enum Mode: String, CaseIterable { case signUp = "Sign up", logIn = "Log in" }
@@ -142,10 +143,23 @@ struct SignInView: View {
                     .fieldBox()
                 }
 
-                Button(mode == .signUp ? "Create account" : "Log in", action: submit)
-                    .buttonStyle(ChunkyButtonStyle(fullWidth: true))
-                    .disabled(!canContinue)
-                    .opacity(canContinue ? 1 : 0.5)
+                if let problem {
+                    Label(problem, systemImage: "exclamationmark.circle.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.roseDeep)
+                        .transition(.opacity)
+                }
+
+                Button(action: submit) {
+                    if session.isWorking {
+                        ProgressView().tint(.black)
+                    } else {
+                        Text(mode == .signUp ? "Create account" : "Log in")
+                    }
+                }
+                .buttonStyle(ChunkyButtonStyle(fullWidth: true))
+                .disabled(!canContinue || session.isWorking)
+                .opacity(canContinue ? 1 : 0.5)
 
                 if mode == .logIn {
                     Button("Forgot your password?") {}
@@ -171,8 +185,13 @@ struct SignInView: View {
     }
 
     private func submit() {
-        guard canContinue else { return }
-        session.signIn(email: email, name: mode == .signUp ? name : nil)
+        guard canContinue, !session.isWorking else { return }
+        problem = nil
+        Task {
+            let message = await session.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password,
+                                               name: mode == .signUp ? name : nil, isNewAccount: mode == .signUp)
+            withAnimation { problem = message }
+        }
     }
 }
 
@@ -183,7 +202,7 @@ struct HouseholdChoiceView: View {
     @State private var choice = Choice.join
     @State private var code = ""
     @State private var householdName = ""
-    @State private var wrongCode = false
+    @State private var problem: String?
 
     enum Choice { case join, create }
 
@@ -201,20 +220,22 @@ struct HouseholdChoiceView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 12) {
                             Image(systemName: "key.fill").foregroundStyle(Color.inkMuted).frame(width: 20)
-                            TextField("Invite code, like GIR-4821", text: $code)
+                            TextField(session.usesSupabase ? "Invite code, like CAS-4821" : "Invite code, like GIR-4821", text: $code)
                                 .textInputAutocapitalization(.characters)
                                 .autocorrectionDisabled()
                                 .onSubmit(join)
                         }
                         .fieldBox()
-                        if wrongCode {
-                            Label("No household has that code. The sample one is \(SampleData.inviteCode).", systemImage: "exclamationmark.circle.fill")
+                        if let problem, choice == .join {
+                            Label(problem, systemImage: "exclamationmark.circle.fill")
                                 .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Color.rose)
+                                .foregroundStyle(Color.roseDeep)
                         }
-                        Button("Join household", action: join)
-                            .buttonStyle(ChunkyButtonStyle(fullWidth: true))
-                            .disabled(code.count < 4)
+                        Button(action: join) {
+                            if session.isWorking { ProgressView().tint(.black) } else { Text("Join household") }
+                        }
+                        .buttonStyle(ChunkyButtonStyle(fullWidth: true))
+                        .disabled(code.count < 4 || session.isWorking)
                     }
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
@@ -228,9 +249,16 @@ struct HouseholdChoiceView: View {
                                 .onSubmit(create)
                         }
                         .fieldBox()
-                        Button("Create household", action: create)
-                            .buttonStyle(ChunkyButtonStyle(fullWidth: true))
-                            .disabled(householdName.trimmingCharacters(in: .whitespaces).isEmpty)
+                        if let problem, choice == .create {
+                            Label(problem, systemImage: "exclamationmark.circle.fill")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color.roseDeep)
+                        }
+                        Button(action: create) {
+                            if session.isWorking { ProgressView().tint(.black) } else { Text("Create household") }
+                        }
+                        .buttonStyle(ChunkyButtonStyle(fullWidth: true))
+                        .disabled(householdName.trimmingCharacters(in: .whitespaces).isEmpty || session.isWorking)
                     }
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
@@ -275,13 +303,16 @@ struct HouseholdChoiceView: View {
     }
 
     private func join() {
-        wrongCode = !session.join(code: code)
+        guard !session.isWorking else { return }
+        problem = nil
+        Task { problem = await session.join(code: code.trimmingCharacters(in: .whitespaces)) }
     }
 
     private func create() {
         let name = householdName.trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty else { return }
-        session.createHousehold(named: name)
+        guard !name.isEmpty, !session.isWorking else { return }
+        problem = nil
+        Task { problem = await session.createHousehold(named: name) }
     }
 }
 
