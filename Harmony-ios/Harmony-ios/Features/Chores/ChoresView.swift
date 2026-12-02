@@ -128,6 +128,7 @@ struct ChoreRow: View {
     @Environment(HouseholdStore.self) private var store
     var chore: Chore
     var showOwner = false
+    @State private var editing = false
 
     var body: some View {
         let late = chore.isLate(now: .now)
@@ -168,12 +169,20 @@ struct ChoreRow: View {
         }
         .card(padding: 12)
         .opacity(chore.isDone ? 0.7 : 1)
+        .contentShape(.rect)
+        .onTapGesture { if canEdit { editing = true } }
+        .accessibilityAction(named: "Edit") { if canEdit { editing = true } }
         .contextMenu {
-            if chore.creatorID == store.meID {
+            if canEdit {
+                Button("Edit", systemImage: "pencil") { editing = true }
                 Button("Delete", systemImage: "trash", role: .destructive) { store.send(.deleteChore(choreID: chore.id)) }
             }
         }
+        .sheet(isPresented: $editing) { NewChoreView(editing: chore) }
     }
+
+    /// Only the roommate who added a chore can change or delete it.
+    private var canEdit: Bool { chore.creatorID == store.meID }
 
     private func subtitle(mine: Bool) -> String {
         let who = showOwner && !mine ? "\(store.name(chore.ownerID)) · " : (chore.isPrivate ? "Only you · " : "Shared · ")
@@ -191,12 +200,14 @@ struct ChoreRow: View {
     }
 }
 
-/// Add a one-off chore.
+/// Add a one-off chore, or edit one you added.
 struct NewChoreView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
     var presetDate: Date? = nil
+    /// The chore being changed. Nil means this adds a new one.
+    var editing: Chore? = nil
 
     @State private var title = ""
     @State private var room = Room.kitchen
@@ -234,40 +245,58 @@ struct NewChoreView: View {
                     Text(isPrivate ? "Only you will see this one. It doesn’t count toward home health." : "Your roommates can see it, and it counts toward home health if it’s late.")
                 }
                 Section("When is it due?") {
-                    DatePicker("Day", selection: $day, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
+                    DatePicker("Day", selection: $day, in: earliestDay..., displayedComponents: .date)
                     Toggle("Add a time", isOn: $hasTime.animation())
                     if hasTime {
                         DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
                     }
                 }
             }
-            .navigationTitle("New chore")
+            .navigationTitle(editing == nil ? "New chore" : "Edit chore")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add", action: add)
+                    Button(editing == nil ? "Add" : "Save", action: save)
                         .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
             .onAppear {
                 ownerID = store.meID
                 if let presetDate { day = presetDate }
+                if let chore = editing {
+                    title = chore.title
+                    room = chore.room
+                    isPrivate = chore.isPrivate
+                    ownerID = chore.ownerID ?? store.meID
+                    day = chore.dueAt
+                    hasTime = chore.hasDueTime
+                    if chore.hasDueTime { time = chore.dueAt }
+                }
             }
         }
     }
 
-    private func add() {
+    /// New chores can't be due in the past, but a late chore being edited keeps its old date as an option.
+    private var earliestDay: Date {
+        let today = Calendar.current.startOfDay(for: .now)
+        guard let editing else { return today }
+        return min(today, Calendar.current.startOfDay(for: editing.dueAt))
+    }
+
+    private func save() {
         let cal = Calendar.current
         var due = cal.startOfDay(for: day)
         if hasTime {
             let parts = cal.dateComponents([.hour, .minute], from: time)
             due = cal.date(bySettingHour: parts.hour ?? 9, minute: parts.minute ?? 0, second: 0, of: due) ?? due
         }
-        store.send(.addChore(Chore(id: UUID(), title: title.trimmingCharacters(in: .whitespaces), symbol: room.choreSymbol, room: room,
-                                   dueAt: due, hasDueTime: hasTime, isPrivate: isPrivate,
-                                   creatorID: store.meID, ownerID: isPrivate ? store.meID : (ownerID ?? store.meID))))
-        dismiss()
+        let chore = Chore(id: editing?.id ?? UUID(), title: title.trimmingCharacters(in: .whitespaces), symbol: room.choreSymbol, room: room,
+                          dueAt: due, hasDueTime: hasTime, isDone: editing?.isDone ?? false, doneAt: editing?.doneAt, isPrivate: isPrivate,
+                          creatorID: editing?.creatorID ?? store.meID, ownerID: isPrivate ? store.meID : (ownerID ?? store.meID))
+        if store.send(editing == nil ? .addChore(chore) : .updateChore(chore)) {
+            dismiss()
+        }
     }
 }
 

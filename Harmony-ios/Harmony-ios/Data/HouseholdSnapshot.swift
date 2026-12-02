@@ -20,6 +20,8 @@ nonisolated struct HouseholdSnapshot: Hashable {
 nonisolated enum HouseholdAction: Hashable {
     // Chores
     case addChore(Chore)
+    /// Replaces a chore's details (title, room, due date, owner, privacy). Done state is left as it was.
+    case updateChore(Chore)
     case setChoreDone(choreID: UUID, done: Bool)
     case deleteChore(choreID: UUID)
 
@@ -85,6 +87,15 @@ extension HouseholdSnapshot {
             var chore = chore
             if chore.isPrivate { chore.ownerID = me }
             chores.append(chore)
+
+        case .updateChore(let chore):
+            guard let i = chores.firstIndex(where: { $0.id == chore.id }) else { return }
+            guard chores[i].creatorID == me else { throw HouseholdError.notAllowed("Only the roommate who added a chore can edit it.") }
+            var updated = chore
+            if updated.isPrivate { updated.ownerID = me }
+            updated.isDone = chores[i].isDone
+            updated.doneAt = chores[i].doneAt
+            chores[i] = updated
 
         case .setChoreDone(let id, let done):
             guard let i = chores.firstIndex(where: { $0.id == id }) else { return }

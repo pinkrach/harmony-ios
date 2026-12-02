@@ -146,6 +146,18 @@ final class SupabaseHouseholdRepository: HouseholdRepository {
         case .addChore(let chore):
             try await client.from("chores").insert(DB.Chore(chore, household: hid)).execute()
 
+        case .updateChore(let chore):
+            struct Patch: Encodable {
+                var title: String; var symbol: String; var room: String
+                var due_at: Date; var has_due_time: Bool; var is_private: Bool; var owner_id: UUID?
+            }
+            try await client.from("chores")
+                .update(Patch(title: chore.title, symbol: chore.symbol, room: chore.room.rawValue, due_at: chore.dueAt,
+                              has_due_time: chore.hasDueTime, is_private: chore.isPrivate,
+                              owner_id: chore.isPrivate ? me : chore.ownerID))
+                .eq("id", value: chore.id)
+                .execute()
+
         case .setChoreDone(let id, let done):
             struct Patch: Encodable { var is_done: Bool; var done_at: Date? }
             try await client.from("chores").update(Patch(is_done: done, done_at: done ? .now : nil)).eq("id", value: id).execute()
