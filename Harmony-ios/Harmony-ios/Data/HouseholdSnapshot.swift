@@ -37,15 +37,21 @@ nonisolated enum HouseholdAction: Hashable {
 
     // Bills
     case addBill(Bill)
+    /// The payer changes a bill's title, kind, amount or due date. A new amount is split again between the same roommates.
+    case updateBill(billID: UUID, title: String, kind: BillKind, amount: Decimal, dueDate: Date)
+    case deleteBill(billID: UUID)
     case settleShare(billID: UUID, shareID: UUID)
 
     // Supplies
     case addSupply(name: String, buyerID: UUID?)
     case markSupplyBought(supplyID: UUID)
+    case updateSupply(supplyID: UUID, name: String, buyerID: UUID?)
     case deleteSupply(supplyID: UUID)
 
     // Calendar
     case addEvent(Event)
+    /// The creator changes an event's title, time, color or repeat. Invites and RSVPs are kept.
+    case updateEvent(Event)
     case deleteEvent(eventID: UUID)
     case rsvp(eventID: UUID, answer: RSVP)
     case requestTimeChange(eventID: UUID, start: Date, end: Date, message: String?)
@@ -57,6 +63,8 @@ nonisolated enum HouseholdAction: Hashable {
 
     // People
     case setHome(Bool)
+    /// Changes your own name (and initials) everywhere it shows. Notification settings ride along to the profile.
+    case updateProfile(name: String, notifyChores: Bool, notifyCalendar: Bool, notifyMoney: Bool)
 }
 
 nonisolated enum HouseholdError: LocalizedError, Equatable {
@@ -141,6 +149,32 @@ extension HouseholdSnapshot {
         case .addBill(let bill):
             bills.append(bill)
 
+        case .updateBill(let id, let title, let kind, let amount, let dueDate):
+            guard let b = bills.firstIndex(where: { $0.id == id }) else { return }
+            guard bills[b].payerID == me else { throw HouseholdError.notAllowed("Only the roommate who paid can edit this bill.") }
+            if amount != bills[b].amount {
+                let othersPaid = bills[b].shares.contains { $0.roommateID != bills[b].payerID && $0.isSettled }
+                guard !othersPaid else {
+                    throw HouseholdError.notAllowed("Someone already paid their share, so the amount can’t change. You can still edit the other details.")
+                }
+                let fresh = Money.evenShares(amount: amount, between: bills[b].shares.map(\.roommateID), payerID: bills[b].payerID, now: now)
+                // Keep each share's id so the database updates the same rows.
+                for (i, share) in bills[b].shares.enumerated() {
+                    if let match = fresh.first(where: { $0.roommateID == share.roommateID }) {
+                        bills[b].shares[i].amount = match.amount
+                    }
+                }
+                bills[b].amount = amount
+            }
+            bills[b].title = title
+            bills[b].kind = kind
+            bills[b].dueDate = dueDate
+
+        case .deleteBill(let id):
+            guard let bill = bills.first(where: { $0.id == id }) else { return }
+            guard bill.payerID == me else { throw HouseholdError.notAllowed("Only the roommate who paid can delete this bill.") }
+            bills.removeAll { $0.id == id }
+
         case .settleShare(let billID, let shareID):
             guard let b = bills.firstIndex(where: { $0.id == billID }),
                   let s = bills[b].shares.firstIndex(where: { $0.id == shareID }) else { return }
@@ -160,11 +194,37 @@ extension HouseholdSnapshot {
             supplies[i].boughtAt = now
             supplies[i].buyerID = me
 
+        case .updateSupply(let id, let name, let buyerID):
+            guard let i = supplies.firstIndex(where: { $0.id == id }) else { return }
+            supplies[i].name = name
+            supplies[i].buyerID = buyerID
+
         case .deleteSupply(let id):
             supplies.removeAll { $0.id == id }
 
         case .addEvent(let event):
             events.append(event)
+
+        case .updateEvent(let event):
+            guard let e = events.firstIndex(where: { $0.id == event.id }) else { return }
+            guard events[e].creatorID == me else { throw HouseholdError.notAllowed("Only the roommate who made this event can edit it.") }
+            // If the event holds a room, the reservation moves with it, so it can't land on someone else's.
+            if let r = reservations.firstIndex(where: { $0.eventID == event.id }) {
+                var moved = reservations[r]
+                moved.start = event.start
+                moved.end = event.end
+                moved.repeat = event.repeat
+                moved.repeatUntil = event.repeatUntil
+                if let other = Recurrence.conflict(for: moved, in: reservations) {
+                    throw HouseholdError.reservationConflict(other)
+                }
+                reservations[r] = moved
+            }
+            var updated = event
+            updated.invites = events[e].invites
+            updated.timeChange = events[e].timeChange
+            updated.creatorID = events[e].creatorID
+            events[e] = updated
 
         case .deleteEvent(let id):
             events.removeAll { $0.id == id }
@@ -212,6 +272,13 @@ extension HouseholdSnapshot {
         case .setHome(let home):
             guard let i = roommates.firstIndex(where: { $0.id == me }) else { return }
             roommates[i].isHome = home
+
+        case .updateProfile(let name, _, _, _):
+            let clean = name.trimmingCharacters(in: .whitespaces)
+            guard !clean.isEmpty else { throw HouseholdError.notAllowed("Your name can’t be empty.") }
+            guard let i = roommates.firstIndex(where: { $0.id == me }) else { return }
+            roommates[i].name = clean
+            roommates[i].initials = String(clean.prefix(1)).uppercased()
         }
     }
 

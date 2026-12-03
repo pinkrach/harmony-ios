@@ -15,7 +15,7 @@ A shared iPhone and iPad app for college roommates to divide chores, plan around
 | Hosting | **Supabase** (hosted Postgres + Supabase Auth) |
 | Privacy | Row-level security in Postgres (private chores and anonymous complaint authors are hidden by the database, not just the UI) |
 
-**Deploy URL (Supabase project):** `https://YOUR-PROJECT-REF.supabase.co` <!-- replace with the real project URL -->
+**Deploy URL (Supabase project):** https://httsdqxypxbjwaunxzds.supabase.co
 
 The app talks to Supabase directly. Every roommate signs in on their own phone and reads and writes the same hosted database.
 
@@ -25,10 +25,11 @@ The app talks to Supabase directly. Every roommate signs in on their own phone a
 |---|---|---|---|---|
 | Household | Create household | Home screen | Join with invite code, leave | Deleted when the last roommate leaves |
 | Chore | New chore | Chores tab (mine, everyone's) and calendar | Tap your chore to edit it, or mark it done | Long-press → Delete |
-| Event / reservation | Calendar → New | Calendar tab | RSVP, time change, takeover | Delete |
-| Bill | Bills → Add | Bills tab, "You owe" / "Owed to you" | Settle a share | — |
-| Supply | Supplies → Add | Supplies tab and history | "I bought it" | Delete |
+| Event / reservation | Calendar → New | Calendar tab | Creator edits the event; others RSVP, ask for a time change or a takeover | Delete |
+| Bill | Bills → Add | Bills tab, "You owe" / "Owed to you" | Payer edits title, amount, due date; settle a share | Payer deletes it (⋯ → Delete bill) |
+| Supply | Supplies → Add | Supplies tab and history | Tap to rename or change the buyer; "I bought it" | Delete |
 | Complaint | File complaint | Home and chores | Resolve | Withdraw |
+| Profile | Sign up | Profile screen | Change your name and notification settings | Leave household, sign out |
 
 ## Run it locally
 

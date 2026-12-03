@@ -101,6 +101,11 @@ struct BillsView: View {
 struct BillCard: View {
     @Environment(HouseholdStore.self) private var store
     var bill: Bill
+    @State private var editing = false
+    @State private var confirmDelete = false
+
+    /// Only the roommate who paid can change or delete a bill.
+    private var isPayer: Bool { bill.payerID == store.meID }
 
     var body: some View {
         let me = store.meID
@@ -125,6 +130,19 @@ struct BillCard: View {
                     }
                 }
                 Spacer()
+                if isPayer {
+                    Menu {
+                        Button("Edit bill", systemImage: "pencil") { editing = true }
+                        Button("Delete bill", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.headline)
+                            .foregroundStyle(Color.inkMuted)
+                            .frame(width: 32, height: 32)
+                            .contentShape(.rect)
+                    }
+                    .accessibilityLabel("Bill options")
+                }
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(owe > 0 ? owe.dollars : owed > 0 ? "+\(owed.dollars)" : bill.amount.dollars)
                         .font(.system(.title3, design: .rounded, weight: .heavy))
@@ -160,13 +178,36 @@ struct BillCard: View {
             }
         }
         .card()
+        .contextMenu {
+            if isPayer {
+                Button("Edit bill", systemImage: "pencil") { editing = true }
+                Button("Delete bill", systemImage: "trash", role: .destructive) { confirmDelete = true }
+            }
+        }
+        .sheet(isPresented: $editing) { NewBillView(editing: bill) }
+        .confirmationDialog("Delete \(bill.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete bill", role: .destructive) {
+                withAnimation(.snappy) { _ = store.send(.deleteBill(billID: bill.id)) }
+            }
+        } message: {
+            Text("Everyone’s shares of it are removed too, including what’s still owed.")
+        }
     }
 }
 
-/// Add a bill and split it evenly.
+/// Add a bill and split it evenly, or edit one you paid.
 struct NewBillView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+
+    /// The bill being changed. Nil means this adds a new one.
+    var editing: Bill? = nil
+
+    /// Once someone else has paid their share, the total can't change (their payment was for the old amount).
+    private var amountLocked: Bool {
+        guard let editing else { return false }
+        return editing.shares.contains { $0.roommateID != editing.payerID && $0.isSettled }
+    }
 
     @State private var kind = BillKind.wifi
     @State private var title = ""
@@ -185,8 +226,30 @@ struct NewBillView: View {
                     TextField("Name (optional)", text: $title, prompt: Text(kind.title))
                     TextField("Total amount", value: $amount, format: .currency(code: "USD"))
                         .keyboardType(.decimalPad)
+                        .disabled(amountLocked)
+                        .foregroundStyle(amountLocked ? Color.inkMuted : Color.ink)
                     DatePicker("Due", selection: $dueDate, displayedComponents: .date)
+                } footer: {
+                    if amountLocked {
+                        Text("Someone already paid their share, so the total can’t change.")
+                    }
                 }
+                if let editing {
+                    Section {
+                        ForEach(editing.shares) { share in
+                            HStack {
+                                AvatarView(roommate: store.roommate(share.roommateID), size: 26)
+                                Text(store.name(share.roommateID))
+                                Spacer()
+                                Text(share.isSettled ? "Settled" : "Owes").font(.footnote).foregroundStyle(Color.inkMuted)
+                            }
+                        }
+                    } header: {
+                        Text("Split between")
+                    } footer: {
+                        Text("Paid by \(store.name(editing.payerID)). The split can’t change after a bill is added; delete it and add a new one instead.")
+                    }
+                } else {
                 Section("Who paid?") {
                     Picker("Payer", selection: $payerID) {
                         ForEach(store.roommates) { Text($0.id == store.meID ? "Me" : $0.name).tag(UUID?.some($0.id)) }
@@ -207,16 +270,25 @@ struct NewBillView: View {
                         Text("About \((amount / Decimal(splitWith.count)).dollars) each. The payer’s own share starts settled.")
                     }
                 }
+                }
             }
-            .navigationTitle("Add bill")
+            .navigationTitle(editing == nil ? "Add bill" : "Edit bill")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Add", action: save).disabled(!canSave) }
+                ToolbarItem(placement: .confirmationAction) { Button(editing == nil ? "Add" : "Save", action: save).disabled(!canSave) }
             }
             .onAppear {
                 payerID = store.meID
                 splitWith = Set(store.roommates.map(\.id))
+                if let bill = editing {
+                    kind = bill.kind
+                    title = bill.title == bill.kind.title ? "" : bill.title
+                    amount = bill.amount
+                    dueDate = bill.dueDate
+                    payerID = bill.payerID
+                    splitWith = Set(bill.shares.map(\.roommateID))
+                }
             }
         }
     }
@@ -227,6 +299,13 @@ struct NewBillView: View {
 
     private func save() {
         guard let amount, let payerID else { return }
+        if let bill = editing {
+            let name = title.trimmingCharacters(in: .whitespaces)
+            if store.send(.updateBill(billID: bill.id, title: name.isEmpty ? kind.title : name, kind: kind, amount: amount, dueDate: dueDate)) {
+                dismiss()
+            }
+            return
+        }
         // Keep the household's order so leftover cents land predictably.
         let ids = store.roommates.map(\.id).filter { splitWith.contains($0) }
         let name = title.trimmingCharacters(in: .whitespaces)

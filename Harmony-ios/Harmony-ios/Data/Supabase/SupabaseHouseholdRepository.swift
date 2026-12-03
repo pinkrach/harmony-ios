@@ -237,6 +237,28 @@ final class SupabaseHouseholdRepository: HouseholdRepository {
             }
             try await client.from("shares").insert(shares).execute()
 
+        case .updateBill(let id, let title, let kind, let amount, let dueDate):
+            struct Patch: Encodable { var title: String; var kind: String; var amount: Decimal; var due_date: String }
+            // Re-split the same way the app does, so every roommate sees the same numbers.
+            let current: [DB.Share] = try await client.from("shares").select().eq("bill_id", value: id).execute().value
+            let bills: [DB.Bill] = try await client.from("bills").select().eq("id", value: id).execute().value
+            guard let bill = bills.first else { return }
+            if amount != bill.amount {
+                let fresh = Money.evenShares(amount: amount, between: current.map(\.roommate_id), payerID: bill.payer_id, now: .now)
+                for share in current {
+                    if let match = fresh.first(where: { $0.roommateID == share.roommate_id }) {
+                        try await client.from("shares").update(["amount": match.amount]).eq("id", value: share.id).execute()
+                    }
+                }
+            }
+            try await client.from("bills")
+                .update(Patch(title: title, kind: kind.rawValue, amount: amount, due_date: DayString.string(dueDate)))
+                .eq("id", value: id).execute()
+
+        case .deleteBill(let id):
+            // Shares go with it (on delete cascade).
+            try await client.from("bills").delete().eq("id", value: id).execute()
+
         case .settleShare(_, let shareID):
             struct Patch: Encodable { var is_settled = true; var settled_at = Date.now }
             try await client.from("shares").update(Patch()).eq("id", value: shareID).execute()
@@ -250,6 +272,20 @@ final class SupabaseHouseholdRepository: HouseholdRepository {
             struct Patch: Encodable { var is_bought = true; var bought_at = Date.now; var buyer_id: UUID }
             try await client.from("supplies").update(Patch(buyer_id: me)).eq("id", value: id).execute()
 
+        case .updateSupply(let id, let name, let buyerID):
+            // buyer_id must be sent even when nil, so "Not decided" clears it.
+            struct Patch: Encodable {
+                var name: String
+                var buyer_id: UUID?
+                func encode(to encoder: Encoder) throws {
+                    var c = encoder.container(keyedBy: Key.self)
+                    try c.encode(name, forKey: .name)
+                    try c.encode(buyer_id, forKey: .buyer_id)
+                }
+                enum Key: String, CodingKey { case name, buyer_id }
+            }
+            try await client.from("supplies").update(Patch(name: name, buyer_id: buyerID)).eq("id", value: id).execute()
+
         case .deleteSupply(let id):
             try await client.from("supplies").delete().eq("id", value: id).execute()
 
@@ -262,6 +298,41 @@ final class SupabaseHouseholdRepository: HouseholdRepository {
                 let invites = event.invites.map { DB.Invite(household_id: hid, event_id: event.id, roommate_id: $0.roommateID, rsvp: $0.rsvp.text) }
                 try await client.from("invites").insert(invites).execute()
             }
+
+        case .updateEvent(let event):
+            struct Patch: Encodable {
+                var title: String; var start_at: Date; var end_at: Date; var color: String; var `repeat`: String; var repeat_until: String?
+                func encode(to encoder: Encoder) throws {
+                    var c = encoder.container(keyedBy: Key.self)
+                    try c.encode(title, forKey: .title)
+                    try c.encode(start_at, forKey: .start_at)
+                    try c.encode(end_at, forKey: .end_at)
+                    try c.encode(color, forKey: .color)
+                    try c.encode(`repeat`, forKey: .repeat)
+                    try c.encode(repeat_until, forKey: .repeat_until)
+                }
+                enum Key: String, CodingKey { case title, start_at, end_at, color, `repeat`, repeat_until }
+            }
+            let until = event.repeatUntil.map(DayString.string)
+            // A room the event holds moves with it. The database refuses the move if it overlaps someone else's.
+            struct Room: Encodable {
+                var start_at: Date; var end_at: Date; var `repeat`: String; var repeat_until: String?
+                func encode(to encoder: Encoder) throws {
+                    var c = encoder.container(keyedBy: Key.self)
+                    try c.encode(start_at, forKey: .start_at)
+                    try c.encode(end_at, forKey: .end_at)
+                    try c.encode(`repeat`, forKey: .repeat)
+                    try c.encode(repeat_until, forKey: .repeat_until)
+                }
+                enum Key: String, CodingKey { case start_at, end_at, `repeat`, repeat_until }
+            }
+            try await client.from("reservations")
+                .update(Room(start_at: event.start, end_at: event.end, repeat: event.repeat.rawValue, repeat_until: until))
+                .eq("event_id", value: event.id).execute()
+            try await client.from("events")
+                .update(Patch(title: event.title, start_at: event.start, end_at: event.end, color: event.color.rawValue,
+                              repeat: event.repeat.rawValue, repeat_until: until))
+                .eq("id", value: event.id).execute()
 
         case .deleteEvent(let id):
             try await client.from("events").delete().eq("id", value: id).execute()
@@ -314,6 +385,18 @@ final class SupabaseHouseholdRepository: HouseholdRepository {
 
         case .setHome(let home):
             try await client.from("roommates").update(["is_home": home]).eq("id", value: me).execute()
+
+        case .updateProfile(let name, let notifyChores, let notifyCalendar, let notifyMoney):
+            struct Patch: Encodable {
+                var name: String; var initials: String
+                var notify_chores: Bool; var notify_calendar: Bool; var notify_money: Bool
+            }
+            let clean = name.trimmingCharacters(in: .whitespaces)
+            let userID = try await client.auth.session.user.id
+            try await client.from("profiles")
+                .update(Patch(name: clean, initials: String(clean.prefix(1)).uppercased(),
+                              notify_chores: notifyChores, notify_calendar: notifyCalendar, notify_money: notifyMoney))
+                .eq("id", value: userID).execute()
         }
     }
 }

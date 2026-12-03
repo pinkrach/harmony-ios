@@ -184,6 +184,20 @@ final class AppSession {
         stage = .choosingHousehold
     }
 
+    // MARK: Profile
+
+    /// Saves your name and notification settings. The household shows the new name right away.
+    func saveProfile(_ updated: Profile) {
+        guard case .inHousehold(let store) = stage else { return }
+        let sent = store.send(.updateProfile(name: updated.name, notifyChores: updated.notifyChores,
+                                             notifyCalendar: updated.notifyCalendar, notifyMoney: updated.notifyMoney))
+        guard sent else { return }
+        profile = updated
+        profile.name = updated.name.trimmingCharacters(in: .whitespaces)
+        profile.initials = String(profile.name.prefix(1)).uppercased()
+        if client == nil { defaults.set(profile.name, forKey: Key.name) }
+    }
+
     // MARK: Private
 
     private func setName(_ name: String) {
@@ -199,9 +213,13 @@ final class AppSession {
     private func loadProfile() async throws {
         guard let client else { return }
         let userID = try await client.auth.session.user.id
-        let rows: [DB.Profile] = try await client.from("profiles").select("name, initials").eq("id", value: userID).execute().value
+        let rows: [DB.Profile] = try await client.from("profiles")
+            .select("name, initials, notify_chores, notify_calendar, notify_money")
+            .eq("id", value: userID).execute().value
         if let row = rows.first {
-            profile = Profile(id: userID, name: row.name, initials: row.initials)
+            profile = Profile(id: userID, name: row.name, initials: row.initials,
+                              notifyChores: row.notify_chores ?? true, notifyCalendar: row.notify_calendar ?? true,
+                              notifyMoney: row.notify_money ?? true)
         } else {
             // Signed up before a profile was saved (for example, after confirming an email).
             let name = (client.auth.currentUser?.userMetadata["name"]?.stringValue) ?? ""

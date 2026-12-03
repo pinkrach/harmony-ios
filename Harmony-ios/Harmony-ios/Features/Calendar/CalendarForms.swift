@@ -13,10 +13,13 @@ private func defaultTime(_ hour: Int) -> Date {
 
 // MARK: - New event
 
+/// Add an event, or edit one you made.
 struct NewEventView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     var day: Date
+    /// The event being changed. Nil means this adds a new one. Invites and RSVPs stay as they are.
+    var editing: Event? = nil
 
     @State private var title = ""
     @State private var date = Date.now
@@ -37,8 +40,21 @@ struct NewEventView: View {
         Reservation(id: UUID(), room: room, start: start, end: end, repeat: repeatRule, repeatUntil: hasEndDate ? repeatUntil : nil, roommateID: store.meID)
     }
 
+    /// The room this event already holds, when editing one that reserved a room.
+    private var linkedReservation: Reservation? {
+        guard let editing else { return nil }
+        return store.snapshot.reservations.first { $0.eventID == editing.id }
+    }
+
     private var conflict: Reservation? {
-        reservesRoom ? Recurrence.conflict(for: reservation, in: store.snapshot.reservations) : nil
+        if var linked = linkedReservation {
+            linked.start = start
+            linked.end = end
+            linked.repeat = repeatRule
+            linked.repeatUntil = hasEndDate ? repeatUntil : nil
+            return Recurrence.conflict(for: linked, in: store.snapshot.reservations)
+        }
+        return reservesRoom ? Recurrence.conflict(for: reservation, in: store.snapshot.reservations) : nil
     }
 
     private var canSave: Bool {
@@ -71,6 +87,7 @@ struct NewEventView: View {
                         if hasEndDate { DatePicker("Until", selection: $repeatUntil, in: date..., displayedComponents: .date) }
                     }
                 }
+                if editing == nil {
                 Section("Invite") {
                     ForEach(store.others) { roommate in
                         Button {
@@ -97,18 +114,49 @@ struct NewEventView: View {
                         ConflictNotice(other: conflict)
                     }
                 }
+                } else if let linkedReservation {
+                    Section {
+                        Label("Holds the \(linkedReservation.room.title.lowercased()); it moves with the event.", systemImage: linkedReservation.room.symbol)
+                            .font(.subheadline)
+                        if let conflict {
+                            ConflictNotice(other: conflict)
+                        }
+                    }
+                }
             }
-            .navigationTitle("New event")
+            .navigationTitle(editing == nil ? "New event" : "Edit event")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Add", action: save).disabled(!canSave) }
+                ToolbarItem(placement: .confirmationAction) { Button(editing == nil ? "Add" : "Save", action: save).disabled(!canSave) }
             }
-            .onAppear { date = day }
+            .onAppear {
+                date = day
+                if let event = editing {
+                    title = event.title
+                    date = event.start
+                    startTime = event.start
+                    endTime = event.end
+                    color = event.color
+                    repeatRule = event.repeat
+                    hasEndDate = event.repeatUntil != nil
+                    if let until = event.repeatUntil { repeatUntil = until }
+                }
+            }
         }
     }
 
     private func save() {
+        if var event = editing {
+            event.title = title.trimmingCharacters(in: .whitespaces)
+            event.start = start
+            event.end = end
+            event.color = color
+            event.repeat = repeatRule
+            event.repeatUntil = repeatRule == .none || !hasEndDate ? nil : repeatUntil
+            if store.send(.updateEvent(event)) { dismiss() }
+            return
+        }
         let event = Event(id: UUID(), title: title.trimmingCharacters(in: .whitespaces), start: start, end: end, color: color,
                           repeat: repeatRule, repeatUntil: hasEndDate ? repeatUntil : nil, creatorID: store.meID,
                           invites: invited.map { Invite(roommateID: $0) }, timeChange: nil)
@@ -205,6 +253,7 @@ struct EventDetailView: View {
     var eventID: UUID
 
     @State private var askingToMove = false
+    @State private var editingEvent = false
     @State private var newStart = Date.now
     @State private var newEnd = Date.now
     @State private var message = ""
@@ -292,6 +341,7 @@ struct EventDetailView: View {
 
             if mine {
                 Section {
+                    Button("Edit event", systemImage: "pencil") { editingEvent = true }
                     Button("Delete event", systemImage: "trash", role: .destructive) {
                         store.send(.deleteEvent(eventID: event.id))
                         dismiss()
@@ -299,6 +349,7 @@ struct EventDetailView: View {
                 }
             }
         }
+        .sheet(isPresented: $editingEvent) { NewEventView(day: event.start, editing: event) }
         .navigationTitle("Event")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

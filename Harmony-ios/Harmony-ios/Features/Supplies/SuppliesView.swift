@@ -86,6 +86,7 @@ struct SuppliesView: View {
 struct SupplyRow: View {
     @Environment(HouseholdStore.self) private var store
     var supply: Supply
+    @State private var editing = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -97,13 +98,19 @@ struct SupplyRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel("I bought \(supply.name)")
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(supply.name).font(.headline).foregroundStyle(Color.ink)
-                Text(supply.buyerID == nil ? "Nobody’s getting it yet" : "\(store.name(supply.buyerID)) \(supply.buyerID == store.meID ? "are" : "is") getting it")
-                    .font(.footnote)
-                    .foregroundStyle(Color.inkMuted)
+            // Tap the name to rename it or change who's getting it.
+            Button { editing = true } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(supply.name).font(.headline).foregroundStyle(Color.ink)
+                    Text(supply.buyerID == nil ? "Nobody’s getting it yet" : "\(store.name(supply.buyerID)) \(supply.buyerID == store.meID ? "are" : "is") getting it")
+                        .font(.footnote)
+                        .foregroundStyle(Color.inkMuted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
             }
-            Spacer()
+            .buttonStyle(.plain)
+            .accessibilityHint("Edit this supply")
             Button("I bought it") {
                 withAnimation(.snappy) { _ = store.send(.markSupplyBought(supplyID: supply.id)) }
             }
@@ -111,14 +118,19 @@ struct SupplyRow: View {
         }
         .card(padding: 14)
         .contextMenu {
+            Button("Edit", systemImage: "pencil") { editing = true }
             Button("Remove", systemImage: "trash", role: .destructive) { store.send(.deleteSupply(supplyID: supply.id)) }
         }
+        .sheet(isPresented: $editing) { NewSupplyView(editing: supply).presentationDetents([.medium]) }
     }
 }
 
+/// Add a supply, or rename one and change who's getting it.
 struct NewSupplyView: View {
     @Environment(HouseholdStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// The supply being changed. Nil means this adds a new one.
+    var editing: Supply? = nil
     @State private var name = ""
     @State private var buyerID: UUID?
 
@@ -130,14 +142,33 @@ struct NewSupplyView: View {
                     Text("Not decided").tag(UUID?.none)
                     ForEach(store.roommates) { Text($0.id == store.meID ? "Me" : $0.name).tag(UUID?.some($0.id)) }
                 }
+                if let editing {
+                    Section {
+                        Button("Remove from the list", systemImage: "trash", role: .destructive) {
+                            store.send(.deleteSupply(supplyID: editing.id))
+                            dismiss()
+                        }
+                    }
+                }
             }
-            .navigationTitle("Add supply")
+            .onAppear {
+                if let editing {
+                    name = editing.name
+                    buyerID = editing.buyerID
+                }
+            }
+            .navigationTitle(editing == nil ? "Add supply" : "Edit supply")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        store.send(.addSupply(name: name.trimmingCharacters(in: .whitespaces), buyerID: buyerID))
+                    Button(editing == nil ? "Add" : "Save") {
+                        let clean = name.trimmingCharacters(in: .whitespaces)
+                        if let editing {
+                            store.send(.updateSupply(supplyID: editing.id, name: clean, buyerID: buyerID))
+                        } else {
+                            store.send(.addSupply(name: clean, buyerID: buyerID))
+                        }
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)

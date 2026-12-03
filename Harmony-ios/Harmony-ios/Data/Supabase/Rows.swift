@@ -15,6 +15,10 @@ nonisolated enum DB {
     nonisolated struct Profile: Codable {
         var name: String
         var initials: String
+        // Only loaded for your own profile; roommates' profiles come back with name and initials only.
+        var notify_chores: Bool?
+        var notify_calendar: Bool?
+        var notify_money: Bool?
     }
 
     nonisolated struct Roommate: Codable {
